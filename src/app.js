@@ -9,8 +9,6 @@ import {
   THEME_ICON_DARK,
   INFO_ICON,
   FOOTER_SCENE_SVG,
-  FOOTER_MOUND_SVG,
-  FOOTER_SKY_SVG,
 } from "./icons.js";
 
 const THEME_STORAGE_KEY = "coinpeas-theme";
@@ -98,15 +96,13 @@ function renderShell() {
     </div>
 
     <footer id="site-footer" class="site-footer" hidden>
-      ${FOOTER_SKY_SVG}
-      ${FOOTER_MOUND_SVG}
       ${FOOTER_SCENE_SVG}
       <p>
         Not financial advice. CoinPeas isn't liable for how you use this data.
       </p>
       <p class="footer-tagline">
         <span class="footer-mark" aria-hidden="true">${BRAND_MARK_SVG}</span>
-        Give peas a chance. A <a class="footer-link" href="https://github.com/peaspls" target="_blank" rel="noopener">peaspls</a> project · <a class="footer-link" href="https://github.com/peaspls/coinpeas-static" target="_blank" rel="noopener">View source on GitHub</a>
+        Give peas a chance. <span class="keep-together">A <a class="footer-link" href="https://github.com/peaspls" target="_blank" rel="noopener">peaspls</a> project</span> · <a class="footer-link" href="https://github.com/peaspls/coinpeas-static" target="_blank" rel="noopener">View source on GitHub</a>
       </p>
     </footer>`;
 }
@@ -638,15 +634,6 @@ function initInfoPopover() {
   });
 }
 
-// ---------- Footer scene ----------
-// Clicking the sun brings the night (dark theme) and the moon brings the day
-// (light theme), like the theme buttons.
-
-function initFooterScene() {
-  els.footer.querySelector(".sun").addEventListener("click", () => chooseTheme("dark"));
-  els.footer.querySelector(".moon").addEventListener("click", () => chooseTheme("light"));
-}
-
 function init() {
   document.getElementById("app").innerHTML = renderShell();
   queryEls();
@@ -655,7 +642,6 @@ function init() {
   initRetry();
   initCoinDetails();
   initInfoPopover();
-  initFooterScene();
   loadCoins();
 }
 
