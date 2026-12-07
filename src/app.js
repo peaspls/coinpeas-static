@@ -60,8 +60,12 @@ function renderShell() {
                   <th class="col-rank">#</th>
                   <th class="col-coin">Coin<span class="stacked-price"> · Price · 24h</span></th>
                   <th class="col-price">Price<span class="stacked-change"> · 24h</span></th>
+                  <th class="col-change col-1h">1h</th>
                   <th class="col-change">24h</th>
+                  <th class="col-change col-7d">7d</th>
+                  <th class="col-change col-30d">30d</th>
                   <th class="col-marketcap">Market Cap</th>
+                  <th class="col-marketcap col-volume">Volume</th>
                 </tr>
               </thead>
               <tbody id="coin-rows"></tbody>
@@ -241,6 +245,11 @@ function changeClassOf(change) {
   return change > 0 ? "change-positive" : change < 0 ? "change-negative" : "";
 }
 
+// A change over 1h, 7d or 30d, in its own column (col-1h, col-7d, col-30d).
+function periodCell(change, period) {
+  return `<td class="col-change col-${period} ${changeClassOf(change)}">${formatChange(change)}</td>`;
+}
+
 function renderRows(coins) {
   const html = coins.map((coin, i) => {
     const change = coin.price_change_percentage_24h;
@@ -262,8 +271,12 @@ function renderRows(coins) {
           </div>
         </td>
         <td class="col-price">${formatPrice(coin.current_price)}<span class="stacked-change ${changeClass}">${formatChange(change)}</span></td>
+        ${periodCell(coin.price_change_percentage_1h_in_currency, "1h")}
         <td class="col-change ${changeClass}">${formatChange(change)}</td>
+        ${periodCell(coin.price_change_percentage_7d_in_currency, "7d")}
+        ${periodCell(coin.price_change_percentage_30d_in_currency, "30d")}
         <td class="col-marketcap">${formatCompactUSD(coin.market_cap)}</td>
+        <td class="col-marketcap col-volume">${formatCompactUSD(coin.total_volume)}</td>
       </tr>`;
   }).join("");
 
@@ -522,7 +535,7 @@ async function toggleCoin(row) {
     detailsRow = document.createElement("tr");
     detailsRow.id = `coin-details-${index}`;
     detailsRow.className = "details-row";
-    detailsRow.innerHTML = '<td colspan="5"></td>';
+    detailsRow.innerHTML = '<td colspan="9"></td>';
     row.after(detailsRow);
   }
   detailsRow.hidden = false;

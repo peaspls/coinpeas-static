@@ -45,7 +45,7 @@ Nearly all of the code, and this README, was written by AI (Claude), directed to
 
 Opening a coin shows its 7-day price chart. That data isn't inlined, since most visitors never open a coin: `plugins/coin-details.js` writes one small file per coin to `coins/<generated_at in ms>/<position in the list>.json`, and the page fetches it the first time that coin is opened. The folder name is the time the data was fetched, which the page already knows from its inlined data, so the page and the files always come from the same fetch even though a coin's position changes between fetches. After a later deploy, a page that was left open asks for a folder that no longer exists, gets a 404, and asks the visitor to reload instead of showing a chart for the wrong coin.
 
-Both plugins take everything specific to this site as options in `vite.config.js`: the data file, the page and global the list is inlined into, the details folder, which fields each one keeps, and how far the sparkline is thinned out. The field lists and the sparkline step must match what `src/app.js` reads.
+Both plugins take everything specific to this site as options in `vite.config.js`: the data file, the page and global the list is inlined into, the details folder, which fields each one keeps, how far the list's figures are rounded, and how far the sparkline is thinned out. The field lists, the rounding and the sparkline step must match what `src/app.js` reads and shows; the rounding drops only digits the page never displays.
 
 ## Static asset caching
 

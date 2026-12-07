@@ -20,7 +20,28 @@ export default defineConfig({
       data: COINS_DATA,
       page: "index.html",
       global: "__COINS__",
-      fields: ["market_cap_rank", "name", "symbol", "current_price", "price_change_percentage_24h", "market_cap"],
+      fields: [
+        "market_cap_rank",
+        "name",
+        "symbol",
+        "current_price",
+        "price_change_percentage_1h_in_currency",
+        "price_change_percentage_24h",
+        "price_change_percentage_7d_in_currency",
+        "price_change_percentage_30d_in_currency",
+        "market_cap",
+        "total_volume",
+      ],
+      // The changes are shown with two decimals (formatChange in src/app.js).
+      round: {
+        price_change_percentage_1h_in_currency: 2,
+        price_change_percentage_24h: 2,
+        price_change_percentage_7d_in_currency: 2,
+        price_change_percentage_30d_in_currency: 2,
+      },
+      // Market cap and volume are shown like $1.39B (formatCompactUSD in
+      // src/app.js).
+      compact: { market_cap: 2, total_volume: 2 },
     }),
     // The details src/app.js fetches from /coins/ when a coin is opened, in
     // the order of the destructuring in its renderDetails. CoinGecko's

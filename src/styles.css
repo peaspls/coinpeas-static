@@ -107,7 +107,7 @@ body {
 .page {
   flex: 1;
   width: 100%;
-  max-width: 57.5rem;
+  max-width: 68rem;
   margin: 0 auto;
   padding: 28px 20px 0;
 }
@@ -327,7 +327,6 @@ body {
 
 .coin-table {
   width: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 
@@ -390,18 +389,28 @@ body {
   text-align: left;
 }
 
+/* Every figure column takes exactly the width its figures need, so none is
+   cut off; the coin column gets the rest. */
+.col-price,
+.col-change,
+.col-marketcap {
+  width: 1%;
+}
+
 .col-price {
-  width: 19%;
   color: var(--text);
 }
 
 .col-marketcap {
-  width: 23%;
   color: var(--text-muted);
 }
 
-.col-change {
-  width: 15%;
+/* Outside phones, the figures sit closer together, leaving the coin column
+   more room. */
+@media (width > 40em) {
+  .coin-table :is(.col-price, .col-change, .col-marketcap) {
+    padding-left: 4px;
+  }
 }
 
 .coin-cell {
@@ -916,7 +925,34 @@ body {
 }
 
 /* Breakpoints are in em, so a larger default text size moves to the
-   roomier layouts sooner, just as a narrower screen does. */
+   roomier layouts sooner, just as a narrower screen does.
+
+   As the room runs out, columns go one at a time, the least telling first:
+   the 1h change, the volume, the 30d change, then the 7d change. */
+@media (max-width: 61em) {
+  .col-1h {
+    display: none;
+  }
+}
+
+@media (max-width: 56em) {
+  .col-volume {
+    display: none;
+  }
+}
+
+@media (max-width: 49em) {
+  .col-30d {
+    display: none;
+  }
+}
+
+@media (max-width: 43em) {
+  .col-7d {
+    display: none;
+  }
+}
+
 @media (max-width: 40em) {
   .page {
     padding: 20px 14px 0;
@@ -926,19 +962,8 @@ body {
     display: none;
   }
 
-  /* Price and change take exactly the width their figures need, so
-     they're never cut off; the coin column gets the rest. */
-  .coin-table {
-    table-layout: auto;
-  }
-
   .coin-table .col-rank {
     width: calc(10px + 1.5rem);
-  }
-
-  .col-price,
-  .col-change {
-    width: 1%;
   }
 
   .coin-table th,
