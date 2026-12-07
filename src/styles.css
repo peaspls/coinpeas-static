@@ -205,10 +205,14 @@ body {
   color: var(--text-muted);
 }
 
-/* Over the table's right edge, when the prices were updated. */
+/* Over the table's right edge, the amounts' currency and when they were
+   updated; on a narrow screen the update time and its info button drop to a
+   second line together, still at the right. */
 .updated-row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 4px;
   width: fit-content;
@@ -217,6 +221,12 @@ body {
   &[hidden] {
     display: none;
   }
+}
+
+.updated-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .info-btn {

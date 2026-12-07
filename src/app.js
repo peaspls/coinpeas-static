@@ -46,17 +46,20 @@ function renderShell() {
         </section>
 
         <div id="updated-row" class="updated-row" hidden>
-          <span id="updated-at" class="updated-at"></span>
-          <button
-            id="updated-info-btn"
-            class="info-btn"
-            type="button"
-            aria-expanded="false"
-            aria-controls="updated-info-popover"
-            aria-label="Refresh schedule info"
-          >
-            ${INFO_ICON}
-          </button>
+          <span class="updated-at">Amounts in USD ·</span>
+          <span class="updated-time">
+            <span id="updated-at" class="updated-at"></span>
+            <button
+              id="updated-info-btn"
+              class="info-btn"
+              type="button"
+              aria-expanded="false"
+              aria-controls="updated-info-popover"
+              aria-label="Refresh schedule info"
+            >
+              ${INFO_ICON}
+            </button>
+          </span>
           <div id="updated-info-popover" class="info-popover" role="tooltip" hidden>
             <strong class="info-title">Next update around <span id="next-update"></span></strong>
             Fresh prices arrive about every three hours. Reload then to see them.
