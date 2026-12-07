@@ -18,7 +18,7 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f3f0ea, #0f0f0f);
+  --bg: light-dark(#ffffff, #0f0f0f);
   --surface: light-dark(#ffffff, #181818);
   --surface-alt: light-dark(#f2f2f2, #202020);
   --primary: light-dark(#1d6a3c, #8fd0a2);
@@ -27,15 +27,16 @@
   --text: light-dark(#000000, #ebebeb);
   --text-muted: light-dark(#4f4f4f, #b8b8b8);
   --border: light-dark(#e0e0e0, #2e2e2e);
+  /* On the white page the card needs a firmer edge than its row lines. */
+  --card-border: light-dark(#d4d4d4, var(--border));
+  /* The card's rows sit on a faint grey, set apart from the white page. */
+  --card-bg: light-dark(#fafafa, var(--surface));
   --chip: light-dark(#ebebeb, #2e2e2e);
   --positive: light-dark(#067c68, #60a696);
   --negative: light-dark(#cc2f3c, #d97173);
   --shadow: 0 1px 2px rgba(35, 40, 31, 0.06), 0 8px 24px rgba(35, 40, 31, 0.05);
   --shadow-dark: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.35);
   --radius: 6px;
-  /* The footer's ground: dark soil, and in dark mode the same soil dimmed,
-     still lighter than the page so the hill stands out. */
-  --footer-bg: light-dark(#3d3029, #211b17);
 
   &[data-theme="light"] {
     color-scheme: light;
@@ -120,8 +121,9 @@ body {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: light-dark(var(--surface), var(--surface-alt));
-  box-shadow: inset 0 0 0 1px light-dark(#e5e0d6, #0000);
+  /* A pale green that picks up the leaf; in dark mode a grey that lifts
+     it off the page. */
+  background: light-dark(#e6f2ea, var(--surface-alt));
   color: var(--primary);
   display: inline-flex;
   align-items: center;
@@ -136,10 +138,12 @@ body {
   color: var(--primary-strong);
 }
 
+/* A light grey pill on the white page, the active choice a white chip
+   inside it; in dark mode a dark pill with an edge. */
 .theme-toggle {
   display: inline-flex;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: light-dark(#f0f0f0, var(--surface));
+  border: 1px solid light-dark(#f0f0f0, var(--border));
   border-radius: 999px;
   padding: 3px;
   gap: 2px;
@@ -166,7 +170,8 @@ body {
   }
 
   &.active {
-    background: var(--surface-alt);
+    background: light-dark(#ffffff, var(--surface-alt));
+    box-shadow: 0 1px 2px light-dark(#00000026, #0000);
     color: var(--primary);
   }
 }
@@ -188,8 +193,8 @@ body {
 }
 
 .panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -339,10 +344,12 @@ body {
     white-space: nowrap;
   }
 
+  /* The header row is a shade darker than the rows below it. */
   th {
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--text-muted);
+    background: light-dark(#f0f0f0, #222222);
   }
 
   td {
@@ -489,11 +496,11 @@ body {
   outline-offset: -3px;
 }
 
-/* The details sit on the table's own white, right under the open coin's
+/* The details sit on the card's own colour, right under the open coin's
    row, with no line between the two. */
 .coin-table .details-row td {
   padding-top: 16px;
-  background: var(--surface);
+  background: var(--card-bg);
   text-align: left;
   white-space: normal;
 }
@@ -657,34 +664,20 @@ body {
   color: var(--text-muted);
 }
 
-/* A band of "ground". */
+/* A band across the screen in the card's colours, its top edge the ground
+   the scene stands on. */
 .site-footer {
   position: relative;
-  isolation: isolate;
   overflow-x: clip;
-  --text-muted: light-dark(#ffffff, #e9eee5);
-  margin-top: 84px;
+  margin-top: 64px;
   padding: 28px 20px;
-  color: light-dark(#ffffff, #e9eee5);
+  border-top: 1px solid var(--card-border);
+  background: var(--card-bg);
   text-align: center;
-
-  /* The ground itself: wider than the footer (and at least 1400px wide), so
-     its top is a gentle hill whose crest rolls off past the screen's edges
-     rather than dropping at them, and stays nearly level where the scene
-     stands. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 min(-25%, 50% - 700px);
-    z-index: -1;
-    border-radius: 50% 50% 0 0 / 40px 40px 0 0;
-    background: var(--footer-bg);
-  }
 }
 
-/* Stands centred on the hill's crest, its ground line (y=113) on the
-   footer's top edge. The lines are the band's colour, lifted in dark mode so
-   they stay visible. */
+/* Stands centred on the band's top edge, its own ground (y=113) on that
+   edge. The lines are a mid grey, lighter in dark mode. */
 .footer-scene {
   display: block;
   position: absolute;
@@ -692,7 +685,7 @@ body {
   left: calc(50% - 240px);
   width: 480px;
   height: 130px;
-  color: light-dark(var(--footer-bg), color-mix(in srgb, var(--footer-bg), #fff 35%));
+  color: light-dark(#6b6b6b, #8a8a8a);
 }
 
 /* The cat is white, a soft moonlit white in dark mode. */
@@ -897,5 +890,6 @@ body {
   :root {
     --text-muted: var(--text);
     --border: light-dark(#7c7c7c, #808080);
+    --card-border: var(--border);
   }
 }
