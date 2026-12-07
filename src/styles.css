@@ -183,7 +183,7 @@ body {
 }
 
 .intro {
-  padding: 8px 0 24px;
+  padding: 8px 0 16px;
 }
 
 .intro h1 {
@@ -205,15 +205,10 @@ body {
   overflow: hidden;
 }
 
-/* Under the table: when the prices were updated, then their source, on one
-   line when there's room. */
+/* Under the table, the prices' source. */
 .list-source {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px 12px;
   margin-top: 8px;
+  text-align: right;
 }
 
 .updated-at {
@@ -221,11 +216,18 @@ body {
   color: var(--text-muted);
 }
 
+/* Over the table's right edge, when the prices were updated. */
 .updated-row {
   position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
+  width: fit-content;
+  margin: 0 0 8px auto;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .info-btn {

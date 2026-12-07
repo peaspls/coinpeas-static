@@ -47,6 +47,24 @@ function renderShell() {
           <p>Efficient, as far as is possible and practicable.</p>
         </section>
 
+        <div id="updated-row" class="updated-row" hidden>
+          <span id="updated-at" class="updated-at"></span>
+          <button
+            id="updated-info-btn"
+            class="info-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="updated-info-popover"
+            aria-label="Refresh schedule info"
+          >
+            ${INFO_ICON}
+          </button>
+          <div id="updated-info-popover" class="info-popover" role="tooltip" hidden>
+            <strong class="info-title">Next update around <span id="next-update"></span></strong>
+            Fresh prices arrive about every three hours. Reload then to see them.
+          </div>
+        </div>
+
         <section id="panel" class="panel" aria-live="polite" hidden>
           <div id="error-state" class="state-block" hidden>
             <p>We couldn't reach the market data right now.</p>
@@ -74,23 +92,6 @@ function renderShell() {
         </section>
 
         <div id="list-source" class="list-source" hidden>
-          <div class="updated-row">
-            <span id="updated-at" class="updated-at"></span>
-            <button
-              id="updated-info-btn"
-              class="info-btn"
-              type="button"
-              aria-expanded="false"
-              aria-controls="updated-info-popover"
-              aria-label="Refresh schedule info"
-            >
-              ${INFO_ICON}
-            </button>
-            <div id="updated-info-popover" class="info-popover" role="tooltip" hidden>
-              <strong class="info-title">Next update around <span id="next-update"></span></strong>
-              Fresh prices arrive about every three hours. Reload then to see them.
-            </div>
-          </div>
           <a class="attribution" href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">Powered by CoinGecko API</a>
         </div>
       </main>
@@ -114,6 +115,7 @@ const ELEMENT_IDS = {
   panel: "panel",
   error: "error-state",
   listSource: "list-source",
+  updatedRow: "updated-row",
   tableWrapper: "table-wrapper",
   rows: "coin-rows",
   updatedAt: "updated-at",
@@ -292,6 +294,7 @@ function setViewState(state) {
   els.footer.hidden = false;
   els.error.hidden = state !== "error";
   els.listSource.hidden = state !== "table";
+  els.updatedRow.hidden = state !== "table";
   els.tableWrapper.hidden = state !== "table";
 }
 
