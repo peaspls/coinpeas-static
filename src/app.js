@@ -1,7 +1,7 @@
 // CoinPeas frontend: plain JS, no framework. The entire page body is
-// rendered here rather than living in index.html, so the only markup
-// shipped up front is the bare minimum needed to avoid a theme flash (see
-// index.html's inline <head> script) — everything else is this file's job.
+// rendered here rather than living in index.html; index.html only carries
+// the coin data (window.__COINS__) and the stored theme choice, applied
+// before first paint.
 import {
   BRAND_MARK_SVG,
   THEME_ICON_LIGHT,
@@ -11,11 +11,161 @@ import {
   FOOTER_SCENE_SVG,
 } from "./icons.js";
 
-const THEME_STORAGE_KEY = "coinpeas-theme";
+const root = document.documentElement;
+const $ = (id) => document.getElementById(id);
 
-const els = {};
+// ---------- Formatting ----------
 
-function renderShell() {
+const PLACEHOLDER = "—";
+
+const usd = (options) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", ...options });
+
+// Sub-$1 coins (many meme/small-cap coins) need more than 2 decimal places
+// to show a non-zero price at all, so that case gets its own formatter.
+const usdSubDollar = usd({ minimumFractionDigits: 2, maximumFractionDigits: 6 });
+const usdStandard = usd({ maximumFractionDigits: 2 });
+const usdCompact = usd({ notation: "compact", maximumFractionDigits: 2 });
+
+// Hours and minutes on a 24-hour clock, as in every time the page shows.
+const CLOCK = { hour: "2-digit", minute: "2-digit", hour12: false };
+
+function formatPrice(value) {
+  if (value == null) return PLACEHOLDER;
+  return value < 1 ? usdSubDollar.format(value) : usdStandard.format(value);
+}
+
+function formatCompactUSD(value) {
+  return value == null ? PLACEHOLDER : usdCompact.format(value);
+}
+
+// Falls use a true minus sign (−), which is as wide as the plus and easier
+// to tell from it than a hyphen.
+function formatChange(value) {
+  if (value == null) return PLACEHOLDER;
+  return (value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(2) + "%";
+}
+
+// Coin names and symbols come from an outside API, so they're escaped for
+// use in text and in attribute values.
+function escapeHTML(str) {
+  return String(str).replace(/[&<"]/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function changeClassOf(change) {
+  return change > 0 ? "change-positive" : change < 0 ? "change-negative" : "";
+}
+
+// A change, coloured by whether it's a rise or a fall.
+function changeHTML(value, extraClass = "") {
+  return `<span class="${extraClass}${changeClassOf(value)}">${formatChange(value)}</span>`;
+}
+
+// A change in its own column; the 1h, 7d and 30d ones also carry col-1h,
+// col-7d or col-30d, so narrow layouts can drop them.
+function changeCell(change, period) {
+  return `<td class="col-change ${period ? `col-${period} ` : ""}${changeClassOf(change)}">${formatChange(change)}</td>`;
+}
+
+// ---------- Rendering ----------
+
+// The coin data comes as columns (one array per field), each in list order.
+function rowsHTML(coins) {
+  return coins.name
+    .map((rawName, i) => {
+      const change = coins.price_change_percentage_24h[i];
+      const price = formatPrice(coins.current_price[i]);
+      const name = escapeHTML(rawName);
+      const symbol = escapeHTML(coins.symbol[i]);
+      return `<tr class="coin-row" data-index="${i}">
+        <td class="col-rank">${coins.market_cap_rank[i] ?? PLACEHOLDER}</td>
+        <td class="col-coin">
+          <div class="coin-cell">
+            <span class="coin-label">
+              <button type="button" class="coin-toggle" aria-expanded="false" aria-controls="coin-details-${i}">
+                <span class="coin-name" title="${name}">${name}</span>
+                <span class="coin-symbol" title="${symbol}">${symbol}</span>
+              </button>
+              <span class="stacked-price">${price} ${changeHTML(change)}</span>
+            </span>
+          </div>
+        </td>
+        <td class="col-price">${price}${changeHTML(change, "stacked-change ")}</td>
+        ${changeCell(coins.price_change_percentage_1h_in_currency[i], "1h")}
+        ${changeCell(change)}
+        ${changeCell(coins.price_change_percentage_7d_in_currency[i], "7d")}
+        ${changeCell(coins.price_change_percentage_30d_in_currency[i], "30d")}
+        <td class="col-marketcap">${formatCompactUSD(coins.market_cap[i])}</td>
+        <td class="col-marketcap col-volume">${formatCompactUSD(coins.total_volume[i])}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+// When the data was fetched, as "Updated 00:50" for today and
+// "Updated Nov 3, 00:50" before that.
+function updatedText(time) {
+  const date = new Date(time);
+  const isToday = date.toDateString() === new Date().toDateString();
+  return "Updated " + date.toLocaleString("en-US", isToday ? CLOCK : { month: "short", day: "numeric", ...CLOCK });
+}
+
+function tableHTML(coins) {
+  return `
+    <div class="updated-row">
+      <span class="updated-at">Amounts in USD ·</span>
+      <span class="updated-time">
+        <span class="updated-at">${updatedText(dataTime)}</span>
+        <button
+          id="updated-info-btn"
+          class="info-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="updated-info-popover"
+          aria-label="Refresh schedule info"
+        >
+          ${INFO_ICON}
+        </button>
+      </span>
+      <div id="updated-info-popover" class="info-popover" role="tooltip" hidden>
+        <strong class="info-title">Next update around <span id="next-update"></span></strong>
+        Fresh prices arrive about every three hours. Reload then to see them.
+      </div>
+    </div>
+
+    <section class="panel" aria-live="polite">
+      <div class="table-wrapper">
+        <table class="coin-table">
+          <thead>
+            <tr>
+              <th class="col-rank">#</th>
+              <th class="col-coin">Coin<span class="stacked-price"> · Price · 24h</span></th>
+              <th class="col-price">Price<span class="stacked-change"> · 24h</span></th>
+              <th class="col-change col-1h">1h</th>
+              <th class="col-change">24h</th>
+              <th class="col-change col-7d">7d</th>
+              <th class="col-change col-30d">30d</th>
+              <th class="col-marketcap">Market Cap</th>
+              <th class="col-marketcap col-volume">Volume</th>
+            </tr>
+          </thead>
+          <tbody id="coin-rows">${rowsHTML(coins)}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="list-source">
+      <a class="attribution" href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">Powered by CoinGecko API</a>
+    </div>`;
+}
+
+const ERROR_HTML = `
+    <section class="panel" aria-live="polite">
+      <div class="state-block">
+        <p>We couldn't reach the market data right now.</p>
+      </div>
+    </section>`;
+
+function pageHTML(main) {
   return `
     <div class="page">
       <header class="site-header">
@@ -44,61 +194,11 @@ function renderShell() {
           <h1>Top 50 coins by market cap</h1>
           <p>Efficient, as far as is possible and practicable.</p>
         </section>
-
-        <div id="updated-row" class="updated-row" hidden>
-          <span class="updated-at">Amounts in USD ·</span>
-          <span class="updated-time">
-            <span id="updated-at" class="updated-at"></span>
-            <button
-              id="updated-info-btn"
-              class="info-btn"
-              type="button"
-              aria-expanded="false"
-              aria-controls="updated-info-popover"
-              aria-label="Refresh schedule info"
-            >
-              ${INFO_ICON}
-            </button>
-          </span>
-          <div id="updated-info-popover" class="info-popover" role="tooltip" hidden>
-            <strong class="info-title">Next update around <span id="next-update"></span></strong>
-            Fresh prices arrive about every three hours. Reload then to see them.
-          </div>
-        </div>
-
-        <section id="panel" class="panel" aria-live="polite" hidden>
-          <div id="error-state" class="state-block" hidden>
-            <p>We couldn't reach the market data right now.</p>
-            <button class="retry-btn retry-btn-inline" type="button" data-retry>Try again</button>
-          </div>
-
-          <div id="table-wrapper" class="table-wrapper" hidden>
-            <table class="coin-table">
-              <thead>
-                <tr>
-                  <th class="col-rank">#</th>
-                  <th class="col-coin">Coin<span class="stacked-price"> · Price · 24h</span></th>
-                  <th class="col-price">Price<span class="stacked-change"> · 24h</span></th>
-                  <th class="col-change col-1h">1h</th>
-                  <th class="col-change">24h</th>
-                  <th class="col-change col-7d">7d</th>
-                  <th class="col-change col-30d">30d</th>
-                  <th class="col-marketcap">Market Cap</th>
-                  <th class="col-marketcap col-volume">Volume</th>
-                </tr>
-              </thead>
-              <tbody id="coin-rows"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <div id="list-source" class="list-source" hidden>
-          <a class="attribution" href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">Powered by CoinGecko API</a>
-        </div>
+        ${main}
       </main>
     </div>
 
-    <footer id="site-footer" class="site-footer" hidden>
+    <footer class="site-footer">
       ${FOOTER_SCENE_SVG}
       <p>
         Not financial advice. CoinPeas isn't liable for how you use this data.
@@ -110,233 +210,31 @@ function renderShell() {
     </footer>`;
 }
 
-const ELEMENT_IDS = {
-  panel: "panel",
-  error: "error-state",
-  listSource: "list-source",
-  updatedRow: "updated-row",
-  tableWrapper: "table-wrapper",
-  rows: "coin-rows",
-  updatedAt: "updated-at",
-  updatedInfoBtn: "updated-info-btn",
-  updatedInfoPopover: "updated-info-popover",
-  nextUpdate: "next-update",
-  footer: "site-footer",
-};
-
-function queryEls() {
-  for (const [key, id] of Object.entries(ELEMENT_IDS)) {
-    els[key] = document.getElementById(id);
-  }
-  els.themeBtns = document.querySelectorAll(".theme-btn");
-}
-
 // ---------- Theme ----------
+// A light or dark choice is kept as data-theme on the root, which index.html
+// sets from the stored choice before first paint; without it, the stylesheet
+// follows the system.
 
-const root = document.documentElement;
-const darkSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-function applyTheme(pref) {
-  root.setAttribute("data-theme-pref", pref);
-  if (pref === "system") {
-    root.setAttribute("data-theme", darkSchemeQuery.matches ? "dark" : "light");
-  } else {
-    root.setAttribute("data-theme", pref);
-  }
-  els.themeBtns.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.themeChoice === pref);
-  });
-}
-
-function chooseTheme(choice) {
-  applyTheme(choice);
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, choice);
-  } catch (e) {
-    /* ignore persistence failures (private browsing, etc.) */
+function applyTheme(choice) {
+  if (choice === "system") delete root.dataset.theme;
+  else root.dataset.theme = choice;
+  for (const btn of document.querySelectorAll(".theme-btn")) {
+    btn.classList.toggle("active", btn.dataset.themeChoice === choice);
   }
 }
 
 function initTheme() {
-  let pref = "system";
-  try {
-    pref = localStorage.getItem(THEME_STORAGE_KEY) || "system";
-  } catch (e) {
-    /* localStorage unavailable; fall back to system */
-  }
-  applyTheme(pref);
-
-  els.themeBtns.forEach((btn) => {
-    btn.addEventListener("click", () => chooseTheme(btn.dataset.themeChoice));
-  });
-
-  darkSchemeQuery.addEventListener("change", () => {
-    if (root.getAttribute("data-theme-pref") === "system") applyTheme("system");
-  });
-}
-
-// ---------- Formatting ----------
-
-const PLACEHOLDER = "—";
-
-// Sub-$1 coins (many meme/small-cap coins) need more than 2 decimal places
-// to show a non-zero price at all, so that case gets its own formatter.
-const usdSubDollar = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-});
-
-const usdStandard = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 2,
-});
-
-const usdCompact = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  notation: "compact",
-  maximumFractionDigits: 2,
-});
-
-function formatPrice(value) {
-  if (value == null) return PLACEHOLDER;
-  return value < 1 ? usdSubDollar.format(value) : usdStandard.format(value);
-}
-
-function formatCompactUSD(value) {
-  if (value == null) return PLACEHOLDER;
-  return usdCompact.format(value);
-}
-
-// Falls use a true minus sign (−), which is as wide as the plus and easier
-// to tell from it than a hyphen.
-function formatChange(value) {
-  if (value == null) return PLACEHOLDER;
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return sign + Math.abs(value).toFixed(2) + "%";
-}
-
-const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-const HTML_ESCAPE_RE = /[&<>"']/g;
-
-function escapeHTML(str) {
-  return String(str).replace(HTML_ESCAPE_RE, (c) => HTML_ESCAPES[c]);
-}
-
-// ---------- Rendering ----------
-
-// The coin data comes as columns (one array per field) rather than one
-// object per coin, so reassemble it into one object per row.
-function toCoinObjects(columns) {
-  const fields = Object.keys(columns);
-  const count = columns[fields[0]]?.length ?? 0;
-  const rows = new Array(count);
-  for (let i = 0; i < count; i++) {
-    const row = {};
-    for (const field of fields) row[field] = columns[field][i];
-    rows[i] = row;
-  }
-  return rows;
-}
-
-function changeClassOf(change) {
-  return change > 0 ? "change-positive" : change < 0 ? "change-negative" : "";
-}
-
-// A change over 1h, 7d or 30d, in its own column (col-1h, col-7d, col-30d).
-function periodCell(change, period) {
-  return `<td class="col-change col-${period} ${changeClassOf(change)}">${formatChange(change)}</td>`;
-}
-
-function renderRows(coins) {
-  const html = coins.map((coin, i) => {
-    const change = coin.price_change_percentage_24h;
-    const changeClass = changeClassOf(change);
-    const name = escapeHTML(coin.name);
-    const symbol = escapeHTML(coin.symbol);
-    return `
-      <tr class="coin-row" data-index="${i}">
-        <td class="col-rank">${coin.market_cap_rank ?? PLACEHOLDER}</td>
-        <td class="col-coin">
-          <div class="coin-cell">
-            <span class="coin-label">
-              <button type="button" class="coin-toggle" aria-expanded="false" aria-controls="coin-details-${i}">
-                <span class="coin-name" title="${name}">${name}</span>
-                <span class="coin-symbol" title="${symbol}">${symbol}</span>
-              </button>
-              <span class="stacked-price">${formatPrice(coin.current_price)} <span class="${changeClass}">${formatChange(change)}</span></span>
-            </span>
-          </div>
-        </td>
-        <td class="col-price">${formatPrice(coin.current_price)}<span class="stacked-change ${changeClass}">${formatChange(change)}</span></td>
-        ${periodCell(coin.price_change_percentage_1h_in_currency, "1h")}
-        <td class="col-change ${changeClass}">${formatChange(change)}</td>
-        ${periodCell(coin.price_change_percentage_7d_in_currency, "7d")}
-        ${periodCell(coin.price_change_percentage_30d_in_currency, "30d")}
-        <td class="col-marketcap">${formatCompactUSD(coin.market_cap)}</td>
-        <td class="col-marketcap col-volume">${formatCompactUSD(coin.total_volume)}</td>
-      </tr>`;
-  }).join("");
-
-  els.rows.innerHTML = html;
-}
-
-// The panel and footer stay out of the layout entirely until the data
-// request settles, then appear already in their final state — revealing an
-// element that was never rendered before doesn't count as a layout shift,
-// where swapping a visible loading skeleton for the real content would.
-function setViewState(state) {
-  els.panel.hidden = false;
-  els.footer.hidden = false;
-  els.error.hidden = state !== "error";
-  els.listSource.hidden = state !== "table";
-  els.updatedRow.hidden = state !== "table";
-  els.tableWrapper.hidden = state !== "table";
-}
-
-function updateCacheMeta(data) {
-  if (!data || !data.generated_at) {
-    els.updatedAt.textContent = "";
-    return;
-  }
-  const date = new Date(data.generated_at);
-  const now = new Date();
-  const isToday =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  const formatted = date.toLocaleString("en-US", {
-    ...(isToday ? {} : { month: "short", day: "numeric" }),
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  els.updatedAt.textContent = "Updated " + formatted;
-}
-
-// ---------- Data loading ----------
-// The coin data is already on the page as window.__COINS__ by the time this
-// runs, so there's nothing to fetch.
-
-function loadCoins() {
-  try {
-    const data = window.__COINS__;
-    // The columnar data always has a "name" column; checking for it also
-    // confirms `data.coins` itself is present and the right shape.
-    if (!Array.isArray(data?.coins?.name)) {
-      throw new Error("Invalid coin data");
-    }
-    dataTime = Date.parse(data.generated_at);
-    detailsCache.clear();
-    renderRows(toCoinObjects(data.coins));
-    updateCacheMeta(data);
-    setViewState("table");
-  } catch (err) {
-    console.error("CoinPeas: failed to load coins", err);
-    setViewState("error");
+  applyTheme(root.dataset.theme || "system");
+  for (const btn of document.querySelectorAll(".theme-btn")) {
+    btn.addEventListener("click", () => {
+      const choice = btn.dataset.themeChoice;
+      applyTheme(choice);
+      try {
+        localStorage.setItem("coinpeas-theme", choice);
+      } catch (e) {
+        /* ignore persistence failures (private browsing, etc.) */
+      }
+    });
   }
 }
 
@@ -350,21 +248,11 @@ function loadCoins() {
 let dataTime = 0;
 const detailsCache = new Map();
 
-function changeHTML(value) {
-  return `<span class="${changeClassOf(value)}">${formatChange(value)}</span>`;
-}
-
 // The sparkline has one price every 4 hours, the last one at the data's
 // generated_at time.
 const SPARKLINE_STEP_MS = 4 * 60 * 60 * 1000;
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short" });
-const pointTimeFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
+const pointTimeFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", ...CLOCK });
 
 // A day's label under the chart, centred at x%: its date, or the month's
 // name on the first of a month, e.g. "30", "Dec", "2".
@@ -394,12 +282,7 @@ function priceTicks(min, max) {
   const ticks = [];
   for (let k = Math.ceil(min / step); k * step <= max; k++) ticks.push(k * step);
   const decimals = Math.max(0, -Math.floor(Math.log10(step)) + (step / power === 2.5 ? 1 : 0));
-  const format = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const format = usd({ minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   return ticks.map((tick) => [tick, format.format(tick)]);
 }
 
@@ -504,10 +387,6 @@ function showChartPoint(plot, clientX) {
   tip.lastElementChild.textContent = pointTimeFormat.format(time);
 }
 
-function hideChartPoint(plot) {
-  plot.querySelector(".chart-cursor").hidden = true;
-}
-
 function renderDetails(details, index) {
   const [change7d, sparkline] = details;
   return `<div class="coin-details">${chartHTML(sparkline, change7d, dataTime, index)}</div>`;
@@ -528,7 +407,7 @@ async function toggleCoin(row) {
   const open = button.getAttribute("aria-expanded") !== "true";
   button.setAttribute("aria-expanded", String(open));
 
-  let detailsRow = document.getElementById(`coin-details-${index}`);
+  let detailsRow = $(`coin-details-${index}`);
   if (!open) {
     detailsRow.hidden = true;
     return;
@@ -556,23 +435,18 @@ async function toggleCoin(row) {
 }
 
 function initCoinDetails() {
-  els.rows.addEventListener("click", (e) => {
+  const rows = $("coin-rows");
+  rows.addEventListener("click", (e) => {
     const row = e.target.closest(".coin-row");
     if (row) toggleCoin(row);
   });
-  els.rows.addEventListener("pointermove", (e) => {
+  rows.addEventListener("pointermove", (e) => {
     const plot = e.target.closest(".chart-plot");
     if (plot) showChartPoint(plot, e.clientX);
   });
-  els.rows.addEventListener("pointerout", (e) => {
+  rows.addEventListener("pointerout", (e) => {
     const plot = e.target.closest(".chart-plot");
-    if (plot && !plot.contains(e.relatedTarget)) hideChartPoint(plot);
-  });
-}
-
-function initRetry() {
-  document.querySelectorAll("[data-retry]").forEach((btn) => {
-    btn.addEventListener("click", loadCoins);
+    if (plot && !plot.contains(e.relatedTarget)) plot.querySelector(".chart-cursor").hidden = true;
   });
 }
 
@@ -587,68 +461,61 @@ function nextUpdateAfter(now) {
   return next;
 }
 
-function setInfoPopoverOpen(open) {
-  if (open) {
-    els.nextUpdate.textContent = nextUpdateAfter(new Date()).toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  }
-  els.updatedInfoBtn.setAttribute("aria-expanded", String(open));
-  els.updatedInfoPopover.hidden = !open;
-  if (open) keepInfoPopoverOnScreen();
-}
-
-// The popover hangs left from the info button, which can sit mid-screen on a
-// phone; move it right just enough to keep 12px clear of the left edge.
-function keepInfoPopoverOnScreen() {
-  const pop = els.updatedInfoPopover;
-  pop.style.setProperty("--shift", "0px");
-  const shift = 12 - pop.getBoundingClientRect().left;
-  if (shift > 0) pop.style.setProperty("--shift", `${shift}px`);
-}
-
 function initInfoPopover() {
-  els.updatedInfoBtn.addEventListener("click", (e) => {
+  const btn = $("updated-info-btn");
+  const pop = $("updated-info-popover");
+
+  // The popover hangs left from the info button, which can sit mid-screen on
+  // a phone; move it right just enough to keep 12px clear of the left edge.
+  function keepOnScreen() {
+    pop.style.setProperty("--shift", "0px");
+    const shift = 12 - pop.getBoundingClientRect().left;
+    if (shift > 0) pop.style.setProperty("--shift", `${shift}px`);
+  }
+
+  function setOpen(open) {
+    if (open) $("next-update").textContent = nextUpdateAfter(new Date()).toLocaleTimeString("en-US", CLOCK);
+    btn.setAttribute("aria-expanded", String(open));
+    pop.hidden = !open;
+    if (open) keepOnScreen();
+  }
+
+  btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    setInfoPopoverOpen(els.updatedInfoPopover.hidden);
+    setOpen(pop.hidden);
   });
 
   document.addEventListener("click", (e) => {
-    if (
-      !els.updatedInfoPopover.hidden &&
-      !els.updatedInfoBtn.contains(e.target) &&
-      !els.updatedInfoPopover.contains(e.target)
-    ) {
-      setInfoPopoverOpen(false);
-    }
+    if (!pop.hidden && !pop.contains(e.target)) setOpen(false);
   });
 
   window.addEventListener("resize", () => {
-    if (!els.updatedInfoPopover.hidden) keepInfoPopoverOnScreen();
+    if (!pop.hidden) keepOnScreen();
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.updatedInfoPopover.hidden) {
-      setInfoPopoverOpen(false);
-      els.updatedInfoBtn.focus();
+    if (e.key === "Escape" && !pop.hidden) {
+      setOpen(false);
+      btn.focus();
     }
   });
 }
 
-function init() {
-  document.getElementById("app").innerHTML = renderShell();
-  queryEls();
-
-  initTheme();
-  initRetry();
-  initCoinDetails();
-  initInfoPopover();
-  loadCoins();
-}
+// ---------- Start ----------
 
 // A module script is deferred by the platform (runs after the document is
-// parsed), so the DOM is already ready by the time this executes — no
-// DOMContentLoaded listener needed.
-init();
+// parsed), so the DOM is already ready by the time this executes. The coin
+// data is already on the page, so the whole page is drawn at once.
+const data = window.__COINS__;
+// The columnar data always has a "name" column; checking for it also
+// confirms `data.coins` itself is present and the right shape.
+const valid = Array.isArray(data?.coins?.name);
+if (valid) dataTime = Date.parse(data.generated_at);
+else console.error("CoinPeas: invalid coin data");
+
+$("app").innerHTML = pageHTML(valid ? tableHTML(data.coins) : ERROR_HTML);
+initTheme();
+if (valid) {
+  initCoinDetails();
+  initInfoPopover();
+}

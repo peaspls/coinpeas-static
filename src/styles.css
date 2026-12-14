@@ -212,10 +212,6 @@ body {
   gap: 4px;
   width: fit-content;
   margin: 0 0 8px auto;
-
-  &[hidden] {
-    display: none;
-  }
 }
 
 .updated-time {
@@ -289,20 +285,6 @@ body {
   }
 }
 
-.retry-btn {
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-size: 0.9375rem;
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--secondary);
-  }
-}
-
 .state-block {
   padding: 48px 20px;
   text-align: center;
@@ -310,11 +292,7 @@ body {
 }
 
 .state-block p {
-  margin: 10px 0 0;
-}
-
-.retry-btn-inline {
-  margin-top: 14px;
+  margin: 0;
 }
 
 .table-wrapper {
